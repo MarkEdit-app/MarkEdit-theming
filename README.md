@@ -11,7 +11,7 @@ Add `markedit-theming` to your (TypeScript) project's dependencies:
 ```json
 {
   "dependencies": {
-    "markedit-theming": "0.17.0"
+    "markedit-theming": "0.18.0"
   }
 }
 ```
