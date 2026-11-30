@@ -14,8 +14,10 @@ const selectors = {
   autocompleteHighlight: '.cm-tooltip-autocomplete ul li[aria-selected]',
 };
 
+// Keep the shared selectors stable for older bundled adapters. Local aliases let
+// members of their grouped rules consume different semantic inputs.
 const cssText = `
-.cm-activeLineGutter { background: inherit !important }
+.cm-activeLineGutter { background: var(--markedit-gutter-active-background-color, inherit) !important }
 .cm-searchMatch.cm-searchMatch-selected { outline: inherit !important }
 ${selectors.primaryText} {}
 ${selectors.secondaryText} {}
@@ -28,7 +30,24 @@ ${selectors.italicText} {}
 ${selectors.quoteText} {}
 ${selectors.dividerColor} {}
 ${selectors.autocomplete} {}
-${selectors.autocompleteHighlight} {}
+${selectors.autocompleteHighlight} {
+  --markedit-theming-primary-color: var(--markedit-completion-selected-color);
+}
+.cm-lineNumbers > .cm-activeLineGutter {
+  --markedit-theming-primary-color: var(--markedit-gutter-active-color);
+}
+.cm-foldGutter, .cm-foldPlaceholder {
+  --markedit-theming-secondary-color: var(--markedit-fold-color);
+}
+.cm-visibleSpace, .cm-visibleSpace::before, .cm-visibleLineBreak, .cm-visibleLineBreak::before {
+  --markedit-theming-secondary-color: var(--markedit-invisibles-color);
+}
+.cm-selectedVisible .cm-visibleSpace::before, .cm-selectedVisible .cm-visibleLineBreak::before {
+  --markedit-theming-secondary-color: var(--markedit-invisibles-selected-color, var(--markedit-invisibles-color));
+}
+.cm-completionMatchedText {
+  --markedit-theming-accent-color: var(--markedit-completion-match-color);
+}
 `;
 
 export { selectors, cssText };

@@ -29,6 +29,24 @@ overrideThemes({
 
 This package is fully typed and documented, see [index.d.ts](/dist/index.d.ts) for details.
 
+### Legacy theme compatibility
+
+For new themes, prefer [MarkEdit's native CSS customization](https://github.com/MarkEdit-app/MarkEdit/wiki/Theming). Existing CodeMirror themes and color settings remain supported through `overrideThemes`.
+
+The adapter supports semantic CSS overrides for completions, active gutters, folds, whitespace, active-line indicators, matching brackets, and selections. Define variables on `.cm-editor` or an ancestor:
+
+```css
+.cm-editor {
+  --markedit-completion-background: #20242c;
+  --markedit-completion-selected-color: #ffffff;
+  --markedit-fold-color: #8899aa;
+}
+```
+
+Unset variables preserve the legacy palette. These inputs need no `!important`, although some adapter rules still do. Heading, quote, marker, and third-party rules may still override other semantic controls.
+
+Rebuild theme extensions with the updated package to adopt these changes; update every enabled theme for consistent customization. Stylesheet updates are limited to the adapter's own rules, except for legacy selection and heading workarounds.
+
 ## User Customization
 
 Themes built with this package provide a way for user to customize colors, see the [wiki](https://github.com/MarkEdit-app/MarkEdit-theming/wiki#customization) for details.

@@ -18,7 +18,8 @@
   },
   "scripts": {
     "lint": "eslint . --config eslint.config.mjs",
-    "build": "yarn lint && vite build && node build.mjs"
+    "build": "yarn lint && vite build && node build.mjs",
+    "test": "node --test test/*.test.mjs"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

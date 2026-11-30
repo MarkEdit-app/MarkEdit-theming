@@ -299,7 +299,7 @@ const selectors = {
   autocompleteHighlight: ".cm-tooltip-autocomplete ul li[aria-selected]"
 };
 const cssText = `
-.cm-activeLineGutter { background: inherit !important }
+.cm-activeLineGutter { background: var(--markedit-gutter-active-background-color, inherit) !important }
 .cm-searchMatch.cm-searchMatch-selected { outline: inherit !important }
 ${selectors.primaryText} {}
 ${selectors.secondaryText} {}
@@ -312,7 +312,24 @@ ${selectors.italicText} {}
 ${selectors.quoteText} {}
 ${selectors.dividerColor} {}
 ${selectors.autocomplete} {}
-${selectors.autocompleteHighlight} {}
+${selectors.autocompleteHighlight} {
+  --markedit-theming-primary-color: var(--markedit-completion-selected-color);
+}
+.cm-lineNumbers > .cm-activeLineGutter {
+  --markedit-theming-primary-color: var(--markedit-gutter-active-color);
+}
+.cm-foldGutter, .cm-foldPlaceholder {
+  --markedit-theming-secondary-color: var(--markedit-fold-color);
+}
+.cm-visibleSpace, .cm-visibleSpace::before, .cm-visibleLineBreak, .cm-visibleLineBreak::before {
+  --markedit-theming-secondary-color: var(--markedit-invisibles-color);
+}
+.cm-selectedVisible .cm-visibleSpace::before, .cm-selectedVisible .cm-visibleLineBreak::before {
+  --markedit-theming-secondary-color: var(--markedit-invisibles-selected-color, var(--markedit-invisibles-color));
+}
+.cm-completionMatchedText {
+  --markedit-theming-accent-color: var(--markedit-completion-match-color);
+}
 `;
 function overrideThemes(config) {
   const key = config.options?.settingsKey;
@@ -367,7 +384,6 @@ function updateTheme(editor) {
   const [cssStyles, tagStyles] = extractTheme(extensions);
   const isDisabled = extensions.length === 0 && isEmptyObject(colors);
   const shouldFallback = colors.allowsFallback ?? theme?.extension !== void 0;
-  $context().styleSheet.disabled = isDisabled;
   overrideStyles(
     editor,
     isDark,
@@ -377,6 +393,7 @@ function updateTheme(editor) {
     colors,
     shouldFallback
   );
+  $context().styleSheet.disabled = isDisabled;
 }
 function overrideStyles(editor, isDark, isDisabled, cssStyles, tagStyles, colors, shouldFallback) {
   const activeLine = findBackground(cssStyles, ".cm-activeLine", ".cm-activeLineGutter");
@@ -392,21 +409,44 @@ function overrideStyles(editor, isDark, isDisabled, cssStyles, tagStyles, colors
   const italicTextColor = extractTaggedColor(tagStyles, highlight.tags.emphasis, fallbackColor);
   const quoteTextColor = extractTaggedColor(tagStyles, highlight.tags.quote, fallbackColor);
   const dividerColor = extractTaggedColor(tagStyles, highlight.tags.contentSeparator, fallbackColor);
+  const variable = (name, fallback) => fallback === void 0 ? void 0 : `var(--markedit-${name}, ${fallback})`;
+  const textColor = variable("editor-color", primaryColor);
+  const completionBorder = variable("completion-border-color", lighterColor(primaryColor, 0.3));
   const propertyUpdates = [
-    [selectors.activeIndicator, activeLine, "background"],
-    [selectors.matchingBracket, matchingBracket, "background"],
-    [selectors.primaryText, primaryColor, "color"],
-    [selectors.secondaryText, secondaryColor, "color"],
-    [selectors.accentColor, accentColor, "color"],
+    [selectors.activeIndicator, variable("line-active-background-color", activeLine), "background"],
+    [selectors.activeIndicator, activeLine === void 0 ? void 0 : variable("line-active-box-shadow", "unset"), "box-shadow"],
+    [selectors.matchingBracket, variable("bracket-match-background-color", matchingBracket), "background"],
+    [selectors.matchingBracket, matchingBracket === void 0 ? void 0 : variable("bracket-match-box-shadow", "unset"), "box-shadow"],
+    [selectors.primaryText, variable("theming-primary-color", textColor), "color"],
+    [selectors.secondaryText, variable("theming-secondary-color", secondaryColor), "color"],
+    [selectors.accentColor, variable("theming-accent-color", accentColor), "color"],
     [selectors.syntaxMarker, syntaxMarkerColor, "color"],
     [selectors.boldText, boldTextColor, "color"],
     [selectors.italicText, italicTextColor, "color"],
     [selectors.quoteText, quoteTextColor, "color"],
     [selectors.dividerColor, dividerColor, "color"],
-    [selectors.autocomplete, lighterColor(backgroundColor), "background"],
-    [selectors.autocomplete, `1px solid ${lighterColor(primaryColor, 0.3)}`, "border"],
-    [selectors.autocompleteHighlight, lighterColor(primaryColor, 0.1), "background"]
+    [selectors.autocomplete, variable("completion-background", lighterColor(backgroundColor)), "background"],
+    [selectors.autocomplete, completionBorder === void 0 ? void 0 : `1px solid ${completionBorder}`, "border"],
+    [selectors.autocompleteHighlight, variable("completion-selected-background", lighterColor(primaryColor, 0.1)), "background"]
   ];
+  const adapterStyle = $context().styleSheet;
+  adapterStyle.textContent = cssText;
+  document.head.appendChild(adapterStyle);
+  for (const rule of adapterStyle.sheet?.cssRules ?? []) {
+    if (!(rule instanceof CSSStyleRule)) {
+      continue;
+    }
+    for (const [target, color, property] of propertyUpdates) {
+      if (rule.selectorText === target && color !== void 0) {
+        const priority = [
+          selectors.boldText,
+          selectors.italicText,
+          selectors.dividerColor
+        ].includes(target) ? "" : "important";
+        rule.style.setProperty(property, color, priority);
+      }
+    }
+  }
   const styles = Array.from(document.querySelectorAll("style"));
   const originalRules = isDark ? $context().darkOriginalRules : $context().lightOriginalRules;
   for (const style of styles) {
@@ -422,7 +462,7 @@ function overrideStyles(editor, isDark, isDisabled, cssStyles, tagStyles, colors
         if (isDisabled) {
           rule.cssText = originalRules.selectionBackground;
         } else if (selectionBackground !== void 0) {
-          rule.style.setProperty("background", selectionBackground, "important");
+          rule.style.setProperty("background", `var(--markedit-selection-background-color, ${selectionBackground})`, "important");
         }
       }
       if (accentColor !== void 0 && (selector === ".cm-md-header" || selector === ".cm-md-header:not(.cm-md-quote)")) {
@@ -431,19 +471,6 @@ function overrideStyles(editor, isDark, isDisabled, cssStyles, tagStyles, colors
           rule.cssText = originalRules.markdownHeader;
         } else {
           rule.style.removeProperty("color");
-        }
-      }
-      for (const [target, color, property] of propertyUpdates) {
-        if (selector !== target) {
-          continue;
-        }
-        if (color === void 0) {
-          rule.style.removeProperty(property);
-        } else {
-          rule.style.setProperty(property, color, "important");
-          if (selector === selectors.matchingBracket || selector === selectors.activeIndicator) {
-            rule.style.setProperty("box-shadow", "unset", "important");
-          }
         }
       }
     }

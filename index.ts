@@ -161,7 +161,6 @@ function updateTheme(editor: EditorView) {
   const shouldFallback = colors.allowsFallback ?? theme?.extension !== undefined;
 
   // Reconfigure the style sheets
-  $context().styleSheet.disabled = isDisabled;
   overrideStyles(
     editor,
     isDark,
@@ -171,10 +170,12 @@ function updateTheme(editor: EditorView) {
     colors,
     shouldFallback,
   );
+
+  $context().styleSheet.disabled = isDisabled;
 }
 
 /**
- * Iterate all style sheets and override properties as needed.
+ * Update adapter rules, retaining the legacy selection and heading workarounds.
  */
 function overrideStyles(
   editor: EditorView,
@@ -200,21 +201,51 @@ function overrideStyles(
   const quoteTextColor = extractTaggedColor(tagStyles, tags.quote, fallbackColor);
   const dividerColor = extractTaggedColor(tagStyles, tags.contentSeparator, fallbackColor);
 
-  const propertyUpdates: [string, string | undefined, 'background' | 'color' | 'border'][] = [
-    [selectors.activeIndicator, activeLine, 'background'],
-    [selectors.matchingBracket, matchingBracket, 'background'],
-    [selectors.primaryText, primaryColor, 'color'],
-    [selectors.secondaryText, secondaryColor, 'color'],
-    [selectors.accentColor, accentColor, 'color'],
+  const variable = (name: string, fallback: string | undefined): string | undefined =>
+    fallback === undefined ? undefined : `var(--markedit-${name}, ${fallback})`;
+  const textColor = variable('editor-color', primaryColor);
+  const completionBorder = variable('completion-border-color', lighterColor(primaryColor, 0.3));
+
+  const propertyUpdates: [string, string | undefined, 'background' | 'color' | 'border' | 'box-shadow'][] = [
+    [selectors.activeIndicator, variable('line-active-background-color', activeLine), 'background'],
+    [selectors.activeIndicator, activeLine === undefined ? undefined : variable('line-active-box-shadow', 'unset'), 'box-shadow'],
+    [selectors.matchingBracket, variable('bracket-match-background-color', matchingBracket), 'background'],
+    [selectors.matchingBracket, matchingBracket === undefined ? undefined : variable('bracket-match-box-shadow', 'unset'), 'box-shadow'],
+    [selectors.primaryText, variable('theming-primary-color', textColor), 'color'],
+    [selectors.secondaryText, variable('theming-secondary-color', secondaryColor), 'color'],
+    [selectors.accentColor, variable('theming-accent-color', accentColor), 'color'],
     [selectors.syntaxMarker, syntaxMarkerColor, 'color'],
     [selectors.boldText, boldTextColor, 'color'],
     [selectors.italicText, italicTextColor, 'color'],
     [selectors.quoteText, quoteTextColor, 'color'],
     [selectors.dividerColor, dividerColor, 'color'],
-    [selectors.autocomplete, lighterColor(backgroundColor), 'background'],
-    [selectors.autocomplete, `1px solid ${lighterColor(primaryColor, 0.3)}`, 'border'],
-    [selectors.autocompleteHighlight, lighterColor(primaryColor, 0.1), 'background'],
+    [selectors.autocomplete, variable('completion-background', lighterColor(backgroundColor)), 'background'],
+    [selectors.autocomplete, completionBorder === undefined ? undefined : `1px solid ${completionBorder}`, 'border'],
+    [selectors.autocompleteHighlight, variable('completion-selected-background', lighterColor(primaryColor, 0.1)), 'background'],
   ];
+
+  // Rebuild even when another bundled version initialized the shared stylesheet
+  const adapterStyle = $context().styleSheet;
+  adapterStyle.textContent = cssText;
+
+  // At equal specificity, normal declarations follow CodeMirror's rules
+  document.head.appendChild(adapterStyle);
+  for (const rule of adapterStyle.sheet?.cssRules ?? []) {
+    if (!(rule instanceof CSSStyleRule)) {
+      continue;
+    }
+
+    for (const [target, color, property] of propertyUpdates) {
+      if (rule.selectorText === target && color !== undefined) {
+        const priority = [
+          selectors.boldText,
+          selectors.italicText,
+          selectors.dividerColor,
+        ].includes(target) ? '' : 'important';
+        rule.style.setProperty(property, color, priority);
+      }
+    }
+  }
 
   const styles = Array.from(document.querySelectorAll('style'));
   const originalRules = isDark ? $context().darkOriginalRules : $context().lightOriginalRules;
@@ -235,7 +266,7 @@ function overrideStyles(
         if (isDisabled) {
           rule.cssText = originalRules.selectionBackground;
         } else if (selectionBackground !== undefined) {
-          rule.style.setProperty('background', selectionBackground, 'important');
+          rule.style.setProperty('background', `var(--markedit-selection-background-color, ${selectionBackground})`, 'important');
         }
       }
 
@@ -246,24 +277,6 @@ function overrideStyles(
           rule.cssText = originalRules.markdownHeader;
         } else {
           rule.style.removeProperty('color');
-        }
-      }
-
-      // Properties that can be overridden
-      for (const [target, color, property] of propertyUpdates) {
-        if (selector !== target) {
-          continue;
-        }
-
-        if (color === undefined) {
-          rule.style.removeProperty(property);
-        } else {
-          rule.style.setProperty(property, color, 'important');
-
-          // Remove the special styling in MarkEdit when colors are provided
-          if (selector === selectors.matchingBracket || selector === selectors.activeIndicator) {
-            rule.style.setProperty('box-shadow', 'unset', 'important');
-          }
         }
       }
     }
