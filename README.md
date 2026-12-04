@@ -1,5 +1,8 @@
 # MarkEdit-theming
 
+> [!WARNING]
+> **MarkEdit-theming is now a legacy option.** For **MarkEdit v1.38.0+**, we recommend [native CSS theming](https://github.com/MarkEdit-app/MarkEdit/wiki/Theming): create themes with semantic CSS variables, offer light and dark palettes, and let users select them alongside built-in themes in Settings. CSS themes install and switch without restarting, require no JavaScript framework, and are easy to customize through `editor.css`. Existing JavaScript themes remain supported, and this package stays available for older MarkEdit versions.
+
 Easily create custom [MarkEdit](https://github.com/MarkEdit-app/MarkEdit) themes using existing CodeMirror theme extensions. See [MarkEdit-api](https://github.com/MarkEdit-app/MarkEdit-api) to learn more.
 
 Please see [MarkEdit Themes](https://markedit-app.github.io/extensions/#themes) for a complete list of themes and an explanation of how they work.
